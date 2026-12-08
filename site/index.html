@@ -289,10 +289,7 @@ const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
-	const pl = (navigator.language || '').toLowerCase().startsWith('pl');
-	const TEXT = pl
-		? { loading: 'Wczytywanie…', ready: 'Gotowe! Kliknij START, aby uruchomić grę z dźwiękiem.', starting: 'Uruchamianie…', error: 'Nieznany błąd.' }
-		: { loading: 'Loading…', ready: 'Ready! Press START to run the game with sound.', starting: 'Starting…', error: 'An unknown error occurred.' };
+	const TEXT = { loading: 'Loading\u2026', ready: 'Ready! Press START to run the game with sound.', starting: 'Starting\u2026', error: 'An unknown error occurred.' };
 
 	const overlay = document.getElementById('start');
 	const bar = document.getElementById('start-bar');
