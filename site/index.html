@@ -137,6 +137,36 @@ body {
 	}
 }
 
+#start-notice.friendly {
+	background-color: #14183f;
+	border-color: #2c3790;
+	text-align: left;
+	max-width: 36rem;
+}
+
+#start-notice.friendly section + section {
+	margin-top: 1.2rem;
+	padding-top: 1rem;
+	border-top: 1px solid #2c3790;
+}
+
+#start-notice.friendly h2 {
+	margin: 0 0 0.4rem;
+	font-size: 1.1rem;
+	color: #2de2ff;
+}
+
+#start-notice.friendly p, #start-notice.friendly ul {
+	margin: 0.3rem 0;
+}
+
+#start-notice.friendly a {
+	display: inline-block;
+	margin-top: 0.4rem;
+	color: #ff7ce4;
+	font-weight: 700;
+}
+
 #start-notice {
 	display: none;
 	max-width: 40rem;
@@ -290,6 +320,28 @@ const engine = new Engine(GODOT_CONFIG);
 
 (function () {
 	const TEXT = { loading: 'Loading\u2026', ready: 'Ready! Press START to run the game with sound.', starting: 'Starting\u2026', error: 'An unknown error occurred.' };
+	// Where the desktop version can be downloaded ('' = not published: no link).
+	const DESKTOP_URL = '';
+	// Shown instead of the engine's technical message when WebGL 2 is missing,
+	// before anything is downloaded. English first, then Polish.
+	const NO_WEBGL = [
+		{
+			title: 'This browser cannot run the game',
+			body: 'GamePirat Reloaded needs WebGL 2, which is switched off or not supported here.',
+			tips: ['Open the page in a current Chrome, Edge, Firefox or Safari.',
+				'Turn on hardware acceleration (graphics acceleration) in the browser settings and restart the browser.',
+				'Update the graphics card drivers.'],
+			desktop: 'Or play the desktop version',
+		},
+		{
+			title: 'Ta przegl\u0105darka nie uruchomi gry',
+			body: 'GamePirat Reloaded potrzebuje WebGL 2, kt\u00f3re jest tu wy\u0142\u0105czone albo nieobs\u0142ugiwane.',
+			tips: ['Otw\u00f3rz stron\u0119 w aktualnym Chrome, Edge, Firefoksie albo Safari.',
+				'W\u0142\u0105cz przyspieszanie sprz\u0119towe (akceleracj\u0119 grafiki) w ustawieniach przegl\u0105darki i uruchom j\u0105 ponownie.',
+				'Zaktualizuj sterowniki karty graficznej.'],
+			desktop: 'Albo zagraj w wersj\u0119 na komputer',
+		},
+	];
 
 	const overlay = document.getElementById('start');
 	const bar = document.getElementById('start-bar');
@@ -318,7 +370,42 @@ const engine = new Engine(GODOT_CONFIG);
 		button.hidden = true;
 	}
 
+	function noWebGL() {
+		notice.textContent = '';
+		notice.classList.add('friendly');
+		NO_WEBGL.forEach((t) => {
+			const block = document.createElement('section');
+			const h = document.createElement('h2');
+			h.textContent = t.title;
+			const p = document.createElement('p');
+			p.textContent = t.body;
+			const ul = document.createElement('ul');
+			t.tips.forEach((tip) => {
+				const li = document.createElement('li');
+				li.textContent = tip;
+				ul.appendChild(li);
+			});
+			block.append(h, p, ul);
+			if (DESKTOP_URL) {
+				const a = document.createElement('a');
+				a.href = DESKTOP_URL;
+				a.textContent = t.desktop;
+				block.appendChild(a);
+			}
+			notice.appendChild(block);
+		});
+		notice.style.display = 'block';
+		bar.style.display = 'none';
+		label.style.display = 'none';
+		button.hidden = true;
+	}
+
 	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.some((m) => m.startsWith('WebGL'))) {
+		console.error(missing.join('\n'));
+		noWebGL();
+		return;
+	}
 	if (missing.length !== 0) {
 		fail('Error\nThe following features required to run Godot projects on the Web are missing:\n' + missing.join('\n'));
 		return;
@@ -330,6 +417,8 @@ const engine = new Engine(GODOT_CONFIG);
 			if (current > 0 && total > 0) {
 				bar.classList.remove('indeterminate');
 				fill.style.width = Math.min(100, Math.round(current / total * 100)) + '%';
+				const mb = (b) => (b / 1e6).toFixed(1);
+				label.textContent = `Downloading\u2026 ${mb(current)} / ${mb(total)} MB (${mb(Math.max(0, total - current))} MB left)`;
 			} else {
 				bar.classList.add('indeterminate');
 			}
