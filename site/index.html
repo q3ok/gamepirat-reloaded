@@ -123,6 +123,36 @@ body {
 	box-shadow: 0 0 34px rgba(45, 226, 255, 1);
 }
 
+#start-sound {
+	display: flex;
+	align-items: center;
+	gap: 0.7rem;
+	min-height: 48px;
+	padding: 0.4rem 1rem;
+	font-size: 1.05rem;
+	color: #cfe0ff;
+	cursor: pointer;
+	user-select: none;
+}
+
+#start-sound[hidden] {
+	display: none;
+}
+
+#start-sound input {
+	width: 28px;
+	height: 28px;
+	margin: 0;
+	accent-color: #2de2ff;
+	cursor: pointer;
+}
+
+#start-sound:focus-within {
+	outline: 2px solid #2de2ff;
+	outline-offset: 2px;
+	border-radius: 8px;
+}
+
 #start-button[hidden] {
 	display: none;
 }
@@ -198,6 +228,10 @@ body {
 			</div>
 			<div id="start-bar" class="indeterminate"><div id="start-fill"></div></div>
 			<div id="start-label"></div>
+			<label id="start-sound" for="start-sound-box" hidden>
+				<input id="start-sound-box" type="checkbox" checked>
+				<span id="start-sound-text">Play with sound (recommended)</span>
+			</label>
 			<button id="start-button" type="button" hidden>&#9654; START</button>
 			<div id="start-notice"></div>
 		</div>
@@ -314,7 +348,7 @@ body {
 	}
 }());
 
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":12778360,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6080084,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -343,6 +377,29 @@ const engine = new Engine(GODOT_CONFIG);
 		},
 	];
 
+	// "Play with sound": the choice is remembered; the game reads
+	// window.gamepiratSound once at startup (SettingsStore.web_sound_flag).
+	const SOUND_TEXT = (navigator.language || '').toLowerCase().startsWith('pl')
+		? 'Graj z d\u017awi\u0119kiem (polecam)' : 'Play with sound (recommended)';
+	const SOUND_KEY = 'gamepirat_sound';
+	const soundRow = document.getElementById('start-sound');
+	const soundBox = document.getElementById('start-sound-box');
+	document.getElementById('start-sound-text').textContent = SOUND_TEXT;
+	try {
+		soundBox.checked = window.localStorage.getItem(SOUND_KEY) !== '0';
+	} catch (e) {
+		soundBox.checked = true;
+	}
+	window.gamepiratSound = soundBox.checked;
+	soundBox.addEventListener('change', () => {
+		window.gamepiratSound = soundBox.checked;
+		try {
+			window.localStorage.setItem(SOUND_KEY, soundBox.checked ? '1' : '0');
+		} catch (e) {
+			// Private mode: the choice just is not remembered.
+		}
+	});
+
 	const overlay = document.getElementById('start');
 	const bar = document.getElementById('start-bar');
 	const fill = document.getElementById('start-fill');
@@ -368,6 +425,7 @@ const engine = new Engine(GODOT_CONFIG);
 		bar.style.display = 'none';
 		label.style.display = 'none';
 		button.hidden = true;
+		soundRow.hidden = true;
 	}
 
 	function noWebGL() {
@@ -398,6 +456,7 @@ const engine = new Engine(GODOT_CONFIG);
 		bar.style.display = 'none';
 		label.style.display = 'none';
 		button.hidden = true;
+		soundRow.hidden = true;
 	}
 
 	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
@@ -435,6 +494,8 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 		started = true;
 		button.hidden = true;
+		soundRow.hidden = true;
+		window.gamepiratSound = soundBox.checked;
 		label.textContent = TEXT.starting;
 		engine.start().then(() => {
 			overlay.remove();
@@ -450,6 +511,7 @@ const engine = new Engine(GODOT_CONFIG);
 		fill.style.width = '100%';
 		label.textContent = TEXT.ready;
 		button.hidden = false;
+		soundRow.hidden = false;
 		button.addEventListener('click', start);
 		button.focus();
 	}, fail);
