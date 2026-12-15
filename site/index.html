@@ -153,6 +153,54 @@ body {
 	border-radius: 8px;
 }
 
+#start-options {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: 0.4rem 1.6rem;
+}
+
+#start-lang {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+#start-lang[hidden] {
+	display: none;
+}
+
+#start-lang button {
+	font: inherit;
+	font-size: 1.05rem;
+	font-weight: 800;
+	letter-spacing: 0.1em;
+	color: #9fb4ff;
+	background: #12163f;
+	border: 2px solid #2c3790;
+	border-radius: 8px;
+	min-width: 56px;
+	min-height: 48px;
+	padding: 0.3rem 0.9rem;
+	cursor: pointer;
+}
+
+#start-lang button[aria-pressed="true"] {
+	color: #021018;
+	background: linear-gradient(180deg, #7ff3ff 0%, #2de2ff 100%);
+	border-color: #c9fbff;
+}
+
+#start-lang button:hover {
+	filter: brightness(1.15);
+}
+
+#start-lang button:focus-visible {
+	outline: 2px solid #2de2ff;
+	outline-offset: 2px;
+}
+
 #start-button[hidden] {
 	display: none;
 }
@@ -214,11 +262,10 @@ body {
 	</head>
 	<body>
 		<canvas id="canvas">
-			Your browser does not support the canvas tag.
 		</canvas>
 
 		<noscript>
-			Your browser does not support JavaScript.
+			Your browser does not support JavaScript. / Twoja przeglądarka nie obsługuje JavaScriptu.
 		</noscript>
 
 		<div id="start">
@@ -228,10 +275,16 @@ body {
 			</div>
 			<div id="start-bar" class="indeterminate"><div id="start-fill"></div></div>
 			<div id="start-label"></div>
-			<label id="start-sound" for="start-sound-box" hidden>
-				<input id="start-sound-box" type="checkbox" checked>
-				<span id="start-sound-text">Play with sound (recommended)</span>
-			</label>
+			<div id="start-options">
+				<label id="start-sound" for="start-sound-box" hidden>
+					<input id="start-sound-box" type="checkbox" checked>
+					<span id="start-sound-text">Play with sound (recommended)</span>
+				</label>
+				<div id="start-lang" role="group" aria-label="Language" hidden>
+					<button type="button" data-lang="pl" aria-pressed="false">PL</button>
+					<button type="button" data-lang="en" aria-pressed="false">EN</button>
+				</div>
+			</div>
 			<button id="start-button" type="button" hidden>&#9654; START</button>
 			<div id="start-notice"></div>
 		</div>
@@ -348,43 +401,182 @@ body {
 	}
 }());
 
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6080084,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6102496,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
-	const TEXT = { loading: 'Loading\u2026', ready: 'Ready! Press START to run the game with sound.', starting: 'Starting\u2026', error: 'An unknown error occurred.' };
+	// Every user-visible string of the start screen, per language. The PL / EN
+	// switch re-renders all of it from state (render()); nothing is typed elsewhere.
+	const TEXTS = {
+		en: {
+			langGroup: 'Language',
+			canvasFallback: 'Your browser does not support the canvas tag.',
+			loading: 'Loading…',
+			downloading: (cur, total, left) => `Downloading… ${cur} / ${total} MB (${left} MB left)`,
+			readySound: 'Ready! Press START to run the game with sound.',
+			readyMuted: 'Ready! Press START to run the game without sound.',
+			starting: 'Starting…',
+			error: 'An unknown error occurred.',
+			missingFeatures: 'Error\nThe following features required to run Godot projects on the Web are missing:',
+			sound: 'Play with sound (recommended)',
+			start: '▶ START',
+			webgl: {
+				title: 'This browser cannot run the game',
+				body: 'GamePirat Reloaded needs WebGL 2, which is switched off or not supported here.',
+				tips: ['Open the page in a current Chrome, Edge, Firefox or Safari.',
+					'Turn on hardware acceleration (graphics acceleration) in the browser settings and restart the browser.',
+					'Update the graphics card drivers.'],
+				desktop: 'Or play the desktop version',
+			},
+		},
+		pl: {
+			langGroup: 'Język',
+			canvasFallback: 'Twoja przeglądarka nie obsługuje elementu canvas.',
+			loading: 'Ładowanie…',
+			downloading: (cur, total, left) => `Pobieranie… ${cur} / ${total} MB (zostało ${left} MB)`,
+			readySound: 'Gotowe! Naciśnij START, aby uruchomić grę z dźwiękiem.',
+			readyMuted: 'Gotowe! Naciśnij START, aby uruchomić grę bez dźwięku.',
+			starting: 'Uruchamianie…',
+			error: 'Wystąpił nieznany błąd.',
+			missingFeatures: 'Błąd\nBrakuje funkcji potrzebnych do uruchomienia gier Godot w przeglądarce:',
+			sound: 'Graj z dźwiękiem (polecam)',
+			start: '▶ START',
+			webgl: {
+				title: 'Ta przeglądarka nie uruchomi gry',
+				body: 'GamePirat Reloaded potrzebuje WebGL 2, które jest tu wyłączone albo nieobsługiwane.',
+				tips: ['Otwórz stronę w aktualnym Chrome, Edge, Firefoksie albo Safari.',
+					'Włącz przyspieszanie sprzętowe (akcelerację grafiki) w ustawieniach przeglądarki i uruchom ją ponownie.',
+					'Zaktualizuj sterowniki karty graficznej.'],
+				desktop: 'Albo zagraj w wersję na komputer',
+			},
+		},
+	};
 	// Where the desktop version can be downloaded ('' = not published: no link).
 	const DESKTOP_URL = '';
-	// Shown instead of the engine's technical message when WebGL 2 is missing,
-	// before anything is downloaded. English first, then Polish.
-	const NO_WEBGL = [
-		{
-			title: 'This browser cannot run the game',
-			body: 'GamePirat Reloaded needs WebGL 2, which is switched off or not supported here.',
-			tips: ['Open the page in a current Chrome, Edge, Firefox or Safari.',
-				'Turn on hardware acceleration (graphics acceleration) in the browser settings and restart the browser.',
-				'Update the graphics card drivers.'],
-			desktop: 'Or play the desktop version',
-		},
-		{
-			title: 'Ta przegl\u0105darka nie uruchomi gry',
-			body: 'GamePirat Reloaded potrzebuje WebGL 2, kt\u00f3re jest tu wy\u0142\u0105czone albo nieobs\u0142ugiwane.',
-			tips: ['Otw\u00f3rz stron\u0119 w aktualnym Chrome, Edge, Firefoksie albo Safari.',
-				'W\u0142\u0105cz przyspieszanie sprz\u0119towe (akceleracj\u0119 grafiki) w ustawieniach przegl\u0105darki i uruchom j\u0105 ponownie.',
-				'Zaktualizuj sterowniki karty graficznej.'],
-			desktop: 'Albo zagraj w wersj\u0119 na komputer',
-		},
-	];
-
-	// "Play with sound": the choice is remembered; the game reads
-	// window.gamepiratSound once at startup (SettingsStore.web_sound_flag).
-	const SOUND_TEXT = (navigator.language || '').toLowerCase().startsWith('pl')
-		? 'Graj z d\u017awi\u0119kiem (polecam)' : 'Play with sound (recommended)';
+	const LANG_KEY = 'gamepirat_lang';
 	const SOUND_KEY = 'gamepirat_sound';
+
+	function initialLang() {
+		try {
+			const saved = window.localStorage.getItem(LANG_KEY);
+			if (saved === 'pl' || saved === 'en') {
+				return saved;
+			}
+		} catch (e) {
+			// Private mode: fall through to the browser language.
+		}
+		return (navigator.language || '').toLowerCase().startsWith('pl') ? 'pl' : 'en';
+	}
+
+	const overlay = document.getElementById('start');
+	const bar = document.getElementById('start-bar');
+	const fill = document.getElementById('start-fill');
+	const label = document.getElementById('start-label');
+	const button = document.getElementById('start-button');
+	const notice = document.getElementById('start-notice');
 	const soundRow = document.getElementById('start-sound');
 	const soundBox = document.getElementById('start-sound-box');
-	document.getElementById('start-sound-text').textContent = SOUND_TEXT;
+	const langRow = document.getElementById('start-lang');
+	const gameCanvas = document.getElementById('canvas');
+
+	// State the texts are rendered from.
+	let lang = initialLang();
+	let status = { kind: 'loading', cur: 0, total: 0 };
+	// null, or { kind: 'webgl' } / { kind: 'missing', list } / { kind: 'error', detail }.
+	let problem = null;
+
+	function mb(b) {
+		return (b / 1e6).toFixed(1);
+	}
+
+	function renderNotice(t) {
+		notice.textContent = '';
+		notice.classList.toggle('friendly', problem.kind === 'webgl');
+		if (problem.kind === 'webgl') {
+			const block = document.createElement('section');
+			const h = document.createElement('h2');
+			h.textContent = t.webgl.title;
+			const p = document.createElement('p');
+			p.textContent = t.webgl.body;
+			const ul = document.createElement('ul');
+			t.webgl.tips.forEach((tip) => {
+				const li = document.createElement('li');
+				li.textContent = tip;
+				ul.appendChild(li);
+			});
+			block.append(h, p, ul);
+			if (DESKTOP_URL) {
+				const a = document.createElement('a');
+				a.href = DESKTOP_URL;
+				a.textContent = t.webgl.desktop;
+				block.appendChild(a);
+			}
+			notice.appendChild(block);
+			return;
+		}
+		// Headline localized; the engine's own technical detail (feature names,
+		// exception text) follows as it is.
+		const lines = problem.kind === 'missing'
+			? t.missingFeatures.split('\n').concat(problem.list)
+			: [problem.detail || t.error];
+		lines.forEach((line) => {
+			notice.appendChild(document.createTextNode(line));
+			notice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function render() {
+		const t = TEXTS[lang];
+		document.documentElement.lang = lang;
+		document.getElementById('start-sound-text').textContent = t.sound;
+		button.textContent = t.start;
+		langRow.setAttribute('aria-label', t.langGroup);
+		if (gameCanvas) {
+			gameCanvas.textContent = t.canvasFallback;
+		}
+		langRow.querySelectorAll('button').forEach((b) => {
+			b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false');
+		});
+		if (problem) {
+			renderNotice(t);
+			notice.style.display = 'block';
+			bar.style.display = 'none';
+			label.style.display = 'none';
+			button.hidden = true;
+			soundRow.hidden = true;
+			langRow.hidden = false;
+			return;
+		}
+		switch (status.kind) {
+			case 'downloading':
+				label.textContent = t.downloading(mb(status.cur), mb(status.total), mb(Math.max(0, status.total - status.cur)));
+				break;
+			case 'ready':
+				label.textContent = soundBox.checked ? t.readySound : t.readyMuted;
+				break;
+			case 'starting':
+				label.textContent = t.starting;
+				break;
+			default:
+				label.textContent = t.loading;
+		}
+	}
+
+	function setLang(next) {
+		lang = next;
+		window.gamepiratLang = lang;
+		try {
+			window.localStorage.setItem(LANG_KEY, lang);
+		} catch (e) {
+			// Private mode: the choice just is not remembered.
+		}
+		render();
+	}
+
+	// "Play with sound": the choice is remembered; the game reads
+	// window.gamepiratSound and window.gamepiratLang once at startup
+	// (SettingsStore.web_sound_flag / web_lang_flag).
 	try {
 		soundBox.checked = window.localStorage.getItem(SOUND_KEY) !== '0';
 	} catch (e) {
@@ -398,75 +590,38 @@ const engine = new Engine(GODOT_CONFIG);
 		} catch (e) {
 			// Private mode: the choice just is not remembered.
 		}
+		render();
 	});
-
-	const overlay = document.getElementById('start');
-	const bar = document.getElementById('start-bar');
-	const fill = document.getElementById('start-fill');
-	const label = document.getElementById('start-label');
-	const button = document.getElementById('start-button');
-	const notice = document.getElementById('start-notice');
-	label.textContent = TEXT.loading;
+	langRow.querySelectorAll('button').forEach((b) => {
+		b.addEventListener('click', () => setLang(b.dataset.lang));
+	});
+	window.gamepiratLang = lang;
+	langRow.hidden = false;
+	render();
 
 	function fail(err) {
 		console.error(err);
-		let text = TEXT.error;
+		let detail = '';
 		if (err instanceof Error) {
-			text = err.message;
+			detail = err.message;
 		} else if (typeof err === 'string') {
-			text = err;
+			detail = err;
 		}
-		notice.textContent = '';
-		text.split('\n').forEach((line) => {
-			notice.appendChild(document.createTextNode(line));
-			notice.appendChild(document.createElement('br'));
-		});
-		notice.style.display = 'block';
-		bar.style.display = 'none';
-		label.style.display = 'none';
-		button.hidden = true;
-		soundRow.hidden = true;
-	}
-
-	function noWebGL() {
-		notice.textContent = '';
-		notice.classList.add('friendly');
-		NO_WEBGL.forEach((t) => {
-			const block = document.createElement('section');
-			const h = document.createElement('h2');
-			h.textContent = t.title;
-			const p = document.createElement('p');
-			p.textContent = t.body;
-			const ul = document.createElement('ul');
-			t.tips.forEach((tip) => {
-				const li = document.createElement('li');
-				li.textContent = tip;
-				ul.appendChild(li);
-			});
-			block.append(h, p, ul);
-			if (DESKTOP_URL) {
-				const a = document.createElement('a');
-				a.href = DESKTOP_URL;
-				a.textContent = t.desktop;
-				block.appendChild(a);
-			}
-			notice.appendChild(block);
-		});
-		notice.style.display = 'block';
-		bar.style.display = 'none';
-		label.style.display = 'none';
-		button.hidden = true;
-		soundRow.hidden = true;
+		problem = { kind: 'error', detail };
+		render();
 	}
 
 	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (missing.some((m) => m.startsWith('WebGL'))) {
 		console.error(missing.join('\n'));
-		noWebGL();
+		problem = { kind: 'webgl' };
+		render();
 		return;
 	}
 	if (missing.length !== 0) {
-		fail('Error\nThe following features required to run Godot projects on the Web are missing:\n' + missing.join('\n'));
+		console.error(missing.join('\n'));
+		problem = { kind: 'missing', list: missing };
+		render();
 		return;
 	}
 
@@ -476,11 +631,11 @@ const engine = new Engine(GODOT_CONFIG);
 			if (current > 0 && total > 0) {
 				bar.classList.remove('indeterminate');
 				fill.style.width = Math.min(100, Math.round(current / total * 100)) + '%';
-				const mb = (b) => (b / 1e6).toFixed(1);
-				label.textContent = `Downloading\u2026 ${mb(current)} / ${mb(total)} MB (${mb(Math.max(0, total - current))} MB left)`;
+				status = { kind: 'downloading', cur: current, total };
 			} else {
 				bar.classList.add('indeterminate');
 			}
+			render();
 		},
 	});
 	const exe = engine.config.executable;
@@ -495,8 +650,11 @@ const engine = new Engine(GODOT_CONFIG);
 		started = true;
 		button.hidden = true;
 		soundRow.hidden = true;
+		langRow.hidden = true;
 		window.gamepiratSound = soundBox.checked;
-		label.textContent = TEXT.starting;
+		window.gamepiratLang = lang;
+		status = { kind: 'starting' };
+		render();
 		engine.start().then(() => {
 			overlay.remove();
 			const canvas = document.getElementById('canvas');
@@ -509,7 +667,8 @@ const engine = new Engine(GODOT_CONFIG);
 	Promise.all([engine.init(exe), engine.preloadFile(pack, pack)]).then(() => {
 		bar.classList.remove('indeterminate');
 		fill.style.width = '100%';
-		label.textContent = TEXT.ready;
+		status = { kind: 'ready' };
+		render();
 		button.hidden = false;
 		soundRow.hidden = false;
 		button.addEventListener('click', start);
